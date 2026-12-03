@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+credentials/
+token.json
+scamshield.db
+*.sqlite3
+dist/
+build/
+
+# Google OAuth secrets and user tokens
+credentials.json
+client_secret*.json
+token.json

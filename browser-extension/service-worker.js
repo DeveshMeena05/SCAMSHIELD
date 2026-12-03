@@ -1,0 +1,1 @@
+chrome.runtime.onInstalled.addListener(() => console.info("ScamShield extension scaffold installed; no automatic collection."));

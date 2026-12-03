@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "ScamShield Webmail Helper (Scaffold)",
+  "version": "0.1.0",
+  "description": "Prototype scaffold; no page data is collected or changed.",
+  "permissions": ["storage"],
+  "optional_host_permissions": ["https://mail.google.com/*", "https://outlook.live.com/*"],
+  "action": {"default_title": "ScamShield"},
+  "background": {"service_worker": "service-worker.js"},
+  "content_scripts": [{"matches":["https://mail.google.com/*","https://outlook.live.com/*"],"js":["content-script.js"],"run_at":"document_idle"}]
+}

@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScamShield</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2b;--line:#26344c;--text:#e8eef8;--muted:#9eacc2;--red:#fca5a5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}main{max-width:1200px;margin:auto;padding:28px 20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.muted,small{color:var(--muted)}h1{margin:0;font-size:28px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}.num{font-size:28px;font-weight:700}
+.layout{display:grid;grid-template-columns:2fr 1fr;gap:16px}.item{border-top:1px solid var(--line);padding:15px 0}.itemhead{display:flex;justify-content:space-between;gap:10px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px}button{cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#1d2a40;color:var(--text);padding:9px 12px;font-weight:600}.danger{background:#4c1d2a}
+form{display:inline-block;margin:4px 4px 0 0}.score{font-weight:bold}.high{color:var(--red)}.reasons{padding-left:20px;color:#c4d0e1}.notice{margin:16px 0;padding:12px 14px;border:1px solid #3b5577;border-radius:10px;background:#14233a;overflow-wrap:anywhere}.preview{overflow-wrap:anywhere}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+</style></head><body><main>
+<div class="top"><div><h1>🛡️ ScamShield</h1><div class="muted">Local-first scam and spam review centre</div></div><span class="pill">Local demo · Approval required</span></div>
+{% if notice %}<div class="notice">{{notice}}</div>{% endif %}
+<div class="top"><div><h2>Gmail connector</h2><div class="muted">Read-only access · recent inbox messages · no emails are moved or deleted</div></div><div>{% if gmail_connected %}<span class="pill">Connected token found</span><form method="post" action="/gmail/scan"><button>Scan Gmail</button></form>{% else %}<form method="get" action="/gmail/connect"><button>Connect Gmail</button></form>{% endif %}</div></div>
+<div class="grid">{% for label,key in [('Findings','total'),('Active','active'),('High risk','high'),('Pending approvals','pending')] %}<div class="card"><div class="muted">{{label}}</div><div class="num">{{stats[key]}}</div></div>{% endfor %}</div>
+<div class="top"><div><h2>Findings</h2><div class="muted">Scores are heuristics, not probabilities.</div></div><form method="post" action="/demo/seed"><button>Load demo data</button></form></div>
+<div class="layout"><section class="panel">
+{% for f in findings %}<div class="item"><div class="itemhead"><div><strong>{{f.subject}}</strong><div class="muted">{{f.sender}} · {{f.source}}</div></div><div class="score {% if f.risk_score >= 55 %}high{% endif %}">{{f.risk_score}}/100</div></div>
+<p><span class="pill">{{f.classification}}</span> <span class="pill">{{f.status}}</span></p><p class="preview">{{f.preview[:260]}}</p><ul class="reasons">{% for r in f.reasons_json|fromjson %}<li>{{r}}</li>{% endfor %}</ul>
+{% if f.source == 'gmail' %}<span class="pill">Read-only Gmail alert</span>{% elif f.status == 'active' %}<form method="post" action="/findings/{{f.id}}/propose"><button class="danger">Propose cleanup</button></form>{% else %}<form method="post" action="/findings/{{f.id}}/restore"><button>Restore</button></form>{% endif %}</div>{% else %}<p class="muted">No findings. Load demo data to begin.</p>{% endfor %}
+</section><aside class="panel"><h2>Pending approvals</h2>{% for p in proposals %}<div class="item"><strong>Proposal #{{p.id}}</strong><div class="muted">Finding #{{p.finding_id}} · {{p.action}}</div>
+<form method="post" action="/proposals/{{p.id}}/approve" onsubmit="return confirm('Approve this exact local demo cleanup?')"><button class="danger">Approve</button></form><form method="post" action="/proposals/{{p.id}}/reject"><button>Reject</button></form></div>{% else %}<p class="muted">No pending actions.</p>{% endfor %}
+<h2>Recent audit events</h2>{% for a in audits %}<div class="item"><strong>{{a.event}}</strong><div class="muted">{{a.detail}}</div></div>{% else %}<p class="muted">No actions recorded.</p>{% endfor %}
+<h3>Safety</h3><ul class="reasons"><li>Demo actions affect local records only.</li><li>Gmail scans read-only and surfaces messages scoring at least 30 or flagged as advertising/spam.</li><li>Never auto-delete based on a risk score.</li></ul></aside></div></main>
+<script>document.querySelectorAll('form[action*="/approve"]').forEach(f=>f.addEventListener('submit',e=>{if(!confirm('Confirm action?'))e.preventDefault()}));</script></body></html>

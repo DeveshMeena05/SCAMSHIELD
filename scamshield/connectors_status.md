@@ -1,0 +1,1 @@
+# Connector status\n\n- Demo source: implemented.\n- Gmail: planned/optional; no live connector in this starter archive.\n- Windows notifications: native bridge scaffold only.\n- Browser webmail: extension scaffold only.\n- WhatsApp/Telegram: no personal inbox connector; unsupported source-level deletion.\n\nDo not describe unimplemented integrations as working.\n
