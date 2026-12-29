@@ -10,6 +10,7 @@ from scamshield.demo import seed_demo
 from scamshield.services import propose, execute, reject, restore
 from scamshield.gmail_connector import (
     GmailSetupError, create_authorization_url, complete_authorization, scan_inbox,
+    get_account, disconnect,
 )
 from googleapiclient.errors import HttpError
 from urllib.parse import urlencode
@@ -30,7 +31,7 @@ def home(request:Request,db:Session=Depends(get_db)):
     ps=db.query(Proposal).filter_by(state="pending").all()
     audits=db.query(Audit).order_by(Audit.id.desc()).limit(8).all()
     stats={"total":len(fs),"active":sum(f.status=="active" for f in fs),"high":sum(f.status=="active" and f.risk_score>=55 for f in fs),"pending":len(ps)}
-    return templates.TemplateResponse(request=request,name="dashboard.html",context={"findings":fs,"proposals":ps,"audits":audits,"stats":stats,"notice":request.query_params.get("notice", ""),"gmail_connected":__import__("pathlib").Path(__import__("scamshield.gmail_connector", fromlist=["TOKEN_FILE"]).TOKEN_FILE).is_file()})
+    return templates.TemplateResponse(request=request,name="dashboard.html",context={"account":get_account(),"findings":fs,"proposals":ps,"audits":audits,"stats":stats,"notice":request.query_params.get("notice", ""),"gmail_connected":__import__("pathlib").Path(__import__("scamshield.gmail_connector", fromlist=["TOKEN_FILE"]).TOKEN_FILE).is_file()})
 
 @app.get("/gmail/connect")
 def gmail_connect():
@@ -51,6 +52,11 @@ def gmail_oauth_callback(code: str | None = None, state: str | None = None, erro
     except Exception as e:
         # Keep details in the local UI, but do not log tokens or authorization codes.
         return RedirectResponse("/?" + urlencode({"notice": f"Gmail connection failed: {e}"}), status_code=303)
+
+@app.post("/gmail/disconnect")
+def gmail_disconnect():
+    disconnect()
+    return RedirectResponse("/?" + urlencode({"notice": "Gmail disconnected."}), status_code=303)
 
 @app.post("/gmail/scan")
 def gmail_scan(db: Session = Depends(get_db)):

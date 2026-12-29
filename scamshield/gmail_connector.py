@@ -27,13 +27,20 @@ from googleapiclient.errors import HttpError
 from scamshield.detection import analyze
 from scamshield.models import Audit, Finding
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+SCOPES = [
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+    "https://www.googleapis.com/auth/gmail.readonly",
+]
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT_SECRETS_FILE = Path(os.getenv("SCAMSHIELD_GMAIL_CLIENT_SECRETS", ROOT / "credentials.json"))
 TOKEN_FILE = Path(os.getenv("SCAMSHIELD_GMAIL_TOKEN", ROOT / "token.json"))
 REDIRECT_URI = os.getenv("SCAMSHIELD_GMAIL_REDIRECT_URI", "http://127.0.0.1:8765/gmail/oauth2callback")
 # State is kept in memory because this is a single-user, local desktop app.
 _pending_oauth_state: str | None = None
+_pending_code_verifier: str | None = None
+_account_cache: dict[str, str] | None = None
 
 
 class GmailSetupError(RuntimeError):
@@ -46,7 +53,7 @@ def is_configured() -> bool:
 
 def create_authorization_url() -> str:
     """Create an OAuth URL and remember a CSRF state for the callback."""
-    global _pending_oauth_state
+    global _pending_oauth_state, _pending_code_verifier
     if not is_configured():
         raise GmailSetupError(
             f"Google OAuth client file not found: {CLIENT_SECRETS_FILE.name}. "
@@ -55,21 +62,24 @@ def create_authorization_url() -> str:
     flow = Flow.from_client_secrets_file(str(CLIENT_SECRETS_FILE), scopes=SCOPES, redirect_uri=REDIRECT_URI)
     _pending_oauth_state = secrets.token_urlsafe(32)
     url, _ = flow.authorization_url(
-        access_type="offline", include_granted_scopes="true", prompt="consent", state=_pending_oauth_state
+        access_type="offline", include_granted_scopes="true", prompt="consent select_account", state=_pending_oauth_state
     )
+    _pending_code_verifier = flow.code_verifier
     return url
 
 
 def complete_authorization(code: str, state: str) -> None:
     """Validate OAuth state, exchange the authorization code, and save the token."""
-    global _pending_oauth_state
+    global _pending_oauth_state, _account_cache
     if not _pending_oauth_state or not secrets.compare_digest(state, _pending_oauth_state):
         _pending_oauth_state = None
         raise GmailSetupError("OAuth state did not match. Please try connecting Gmail again.")
     if not is_configured():
         raise GmailSetupError("Google OAuth client JSON is missing.")
     flow = Flow.from_client_secrets_file(str(CLIENT_SECRETS_FILE), scopes=SCOPES, redirect_uri=REDIRECT_URI)
+    flow.code_verifier = _pending_code_verifier
     flow.fetch_token(code=code)
+    _account_cache = None
     TOKEN_FILE.write_text(flow.credentials.to_json(), encoding="utf-8")
     try:
         TOKEN_FILE.chmod(0o600)
@@ -92,6 +102,29 @@ def _credentials() -> Credentials:
     if not creds.valid:
         raise GmailSetupError("Gmail authorization expired. Disconnect by removing token.json, then reconnect.")
     return creds
+
+
+def get_account() -> dict[str, str] | None:
+    """Name and email of the linked Google account, or None if unavailable."""
+    global _account_cache
+    if not TOKEN_FILE.is_file():
+        _account_cache = None
+        return None
+    if _account_cache is None:
+        try:
+            service = build("oauth2", "v2", credentials=_credentials(), cache_discovery=False)
+            info = service.userinfo().get().execute()
+            _account_cache = {"name": info.get("name", ""), "email": info.get("email", ""), "picture": info.get("picture", "")}
+        except Exception:
+            return None
+    return _account_cache
+
+
+def disconnect() -> None:
+    """Forget the linked account on this computer."""
+    global _account_cache
+    TOKEN_FILE.unlink(missing_ok=True)
+    _account_cache = None
 
 
 def _decode_part(data: str | None) -> str:

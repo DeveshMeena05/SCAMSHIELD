@@ -8,10 +8,19 @@
 .pill{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px}button{cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#1d2a40;color:var(--text);padding:9px 12px;font-weight:600}.danger{background:#4c1d2a}
 form{display:inline-block;margin:4px 4px 0 0}.score{font-weight:bold}.high{color:var(--red)}.reasons{padding-left:20px;color:#c4d0e1}.notice{margin:16px 0;padding:12px 14px;border:1px solid #3b5577;border-radius:10px;background:#14233a;overflow-wrap:anywhere}.preview{overflow-wrap:anywhere}
 @media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+.who{display:flex;align-items:center;gap:16px;margin:10px 0}.who img,.initial{width:72px;height:72px;border-radius:50%;flex:none}
+.initial{display:grid;place-items:center;background:#1d2a40;font-size:30px;font-weight:700}.name{font-size:24px;font-weight:700;overflow-wrap:anywhere}
 </style></head><body><main>
 <div class="top"><div><h1>🛡️ ScamShield</h1><div class="muted">Local-first scam and spam review centre</div></div><span class="pill">Local demo · Approval required</span></div>
 {% if notice %}<div class="notice">{{notice}}</div>{% endif %}
 <div class="top"><div><h2>Gmail connector</h2><div class="muted">Read-only access · recent inbox messages · no emails are moved or deleted</div></div><div>{% if gmail_connected %}<span class="pill">Connected token found</span><form method="post" action="/gmail/scan"><button>Scan Gmail</button></form>{% else %}<form method="get" action="/gmail/connect"><button>Connect Gmail</button></form>{% endif %}</div></div>
+<div class="panel" style="margin-top:12px"><strong>Account</strong>
+{% if account %}<div class="who">
+{% if account.picture %}<img src="{{account.picture}}" alt="Profile picture" referrerpolicy="no-referrer">{% else %}<div class="initial">{{(account.name or account.email)[:1]|upper}}</div>{% endif %}
+<div><div class="name">{{account.name or account.email}}</div><div class="muted">{{account.email}}</div></div></div>
+{% elif gmail_connected %}<div class="muted">Account details unavailable. Disconnect and connect again.</div>
+{% else %}<div class="muted">No Gmail account linked.</div>{% endif %}
+{% if gmail_connected %}<form method="post" action="/gmail/disconnect"><button>Disconnect</button></form>{% endif %}</div>
 <div class="grid">{% for label,key in [('Findings','total'),('Active','active'),('High risk','high'),('Pending approvals','pending')] %}<div class="card"><div class="muted">{{label}}</div><div class="num">{{stats[key]}}</div></div>{% endfor %}</div>
 <div class="top"><div><h2>Findings</h2><div class="muted">Scores are heuristics, not probabilities.</div></div><form method="post" action="/demo/seed"><button>Load demo data</button></form></div>
 <div class="layout"><section class="panel">
